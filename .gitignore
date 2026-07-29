@@ -1,0 +1,21 @@
+# secrets
+.env
+
+# python
+.venv/
+__pycache__/
+*.pyc
+
+# kisisel/gizli veri - herkes kendi PDF'lerini ekler
+data/pdfs/*
+!data/pdfs/.gitkeep
+data/eval/*
+!data/eval/.gitkeep
+
+# claude code local ayarlari
+.claude/settings.local.json
+
+# OS / editor
+.DS_Store
+Thumbs.db
+.vscode/

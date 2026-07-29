@@ -1,0 +1,33 @@
+[
+  {
+    "id": "Q001",
+    "question": "Yillik ucretli izin suresi kac gundur?",
+    "expected_answer": "20 is gunu",
+    "relevant_pages": [{ "source": "ik_el_kitabi.pdf", "page": 7 }],
+    "difficulty": "easy"
+  },
+  {
+    "id": "Q002",
+    "question": "Uzaktan calisma talebi hangi onay adimlarindan geciyor?",
+    "expected_answer": "Yonetici onayi ardindan IK onayi",
+    "relevant_pages": [
+      { "source": "ik_el_kitabi.pdf", "page": 12 },
+      { "source": "ik_el_kitabi.pdf", "page": 13 }
+    ],
+    "difficulty": "medium"
+  },
+  {
+    "id": "Q003",
+    "question": "Bilgi guvenligi ihlali bildirimi kac saat icinde yapilmali ve kime iletilir?",
+    "expected_answer": "24 saat icinde Bilgi Guvenligi Sorumlusuna",
+    "relevant_chunk_ids": ["<ingest sonrasi gercek chunk_id buraya>"],
+    "difficulty": "hard"
+  },
+  {
+    "id": "Q004",
+    "question": "Sirketin 2030 karbon notr hedefi nedir?",
+    "expected_answer": "Dokumanlarda yok - negatif test",
+    "relevant_pages": [],
+    "difficulty": "negative"
+  }
+]
