@@ -1,92 +1,92 @@
 # 02 — PDF RAG & Qdrant Assistant
 
-Yüklenen PDF'ler üzerinde soru-cevap yapan, cevabı **sadece dokümanlardaki bilgiye** dayandıran bir RAG sistemi. Retriever performansı MRR / nDCG@K / Recall@K ile ölçülüyor.
+A RAG system that answers questions over uploaded PDFs, grounding every answer **only in the documents themselves**. Retriever performance is measured with MRR / nDCG@K / Recall@K.
 
 ```
-PDF → chunk → embedding → Qdrant → semantic search → context → LLM → atıflı cevap
+PDF → chunk → embedding → Qdrant → semantic search → context → LLM → cited answer
                                           ↓
                                    evaluation (MRR, nDCG@K, Recall@K)
 ```
 
-## Kurulum
+## Setup
 
 ```bash
 python -m venv .venv
 .venv\Scripts\activate          # Windows
 pip install -r requirements.txt
 
-copy .env.example .env          # sonra .env icini doldur
+copy .env.example .env          # then fill in .env
 
 docker compose up -d            # Qdrant -> http://localhost:6333/dashboard
 ```
 
-## Kullanım
+## Usage
 
 ```bash
-# 1) PDF'leri data/pdfs/ icine koy, sonra:
+# 1) Put your PDFs into data/pdfs/, then:
 python src/ingest.py
 
-# 2) Arayuzu ac
+# 2) Launch the UI
 python src/app.py               # http://127.0.0.1:7860
 
-# CLI'dan tek soru:
-python src/rag_chain.py "yillik izin kac gun"
+# Single question from the CLI:
+python src/rag_chain.py "how many days of annual leave"
 ```
 
-## Değerlendirme
+## Evaluation
 
 ```bash
-# Otomatik golden set taslagi uret (sonra elle duzelt!)
+# Auto-generate a golden set draft (review it by hand afterward!)
 python src/evaluation/make_testset.py --n 30
 
-# Metrikleri hesapla
+# Compute metrics
 python src/evaluation/run_eval.py --ks 1 3 5 10
-python src/evaluation/run_eval.py --with-answers    # cevap uretimi + abstain sinyali
+python src/evaluation/run_eval.py --with-answers    # also generates answers + abstain signal
 ```
 
-Çıktı: `data/eval/results_detail.csv` (soru bazlı) + `results_summary.csv` (ortalamalar).
+Output: `data/eval/results_detail.csv` (per question) + `results_summary.csv` (averages).
 
-| Metrik | Ne söyler |
+| Metric | What it tells you |
 |---|---|
-| `hit@k` | İlgili chunk ilk k içinde var mı (0/1) |
-| `recall@k` | İlgili chunk'ların kaçı ilk k'ya girdi |
-| `precision@k` | Getirilen k sonucun kaçı ilgili |
-| `mrr` | İlk doğru sonucun sıralamadaki yeri |
-| `ndcg@k` | Sıralama kalitesi — doğru sonuç ne kadar üstte |
+| `hit@k` | Is the relevant chunk within the first k (0/1) |
+| `recall@k` | How many of the relevant chunks made it into the first k |
+| `precision@k` | How many of the k retrieved results are relevant |
+| `mrr` | Rank position of the first correct result |
+| `ndcg@k` | Ranking quality — how high the correct result sits |
 
-**Ground truth iki şekilde verilebilir:** `relevant_chunk_ids` (hassas) veya `relevant_pages` (`{source, page}` — daha pratik). chunk_id'ler deterministik üretiliyor (`uuid5(source|page|index)`), yani aynı PDF yeniden indekslenince id değişmiyor.
+**Ground truth can be given two ways:** `relevant_chunk_ids` (precise) or `relevant_pages` (`{source, page}` — more practical). chunk_ids are generated deterministically (`uuid5(source|page|index)`), so they stay stable when the same PDF is re-ingested.
 
-## Ayar deneyleri
+## Configuration experiments
 
-`.env` içinden değiştirip `run_eval.py`'ı tekrar çalıştır, sayıları karşılaştır:
+Change these in `.env` and re-run `run_eval.py`, then compare the numbers:
 
-| Değişken | Deneyecekler |
+| Variable | Values to try |
 |---|---|
 | `CHUNK_SIZE` / `CHUNK_OVERLAP` | 500/50, 1000/150, 1500/200 |
-| `RETRIEVAL_MODE` | `dense` vs `hybrid` (BM25 + dense — Türkçe özel terimlerde belirgin fark yapar) |
-| `SEARCH_TYPE` | `similarity` vs `mmr` (tekrar eden chunk'ları azaltır) |
-| `TOP_K` | 3 / 5 / 10 — recall artar, precision düşer |
+| `RETRIEVAL_MODE` | `dense` vs `hybrid` (BM25 + dense — makes a noticeable difference on domain-specific terms) |
+| `SEARCH_TYPE` | `similarity` vs `mmr` (reduces redundant chunks) |
+| `TOP_K` | 3 / 5 / 10 — recall goes up, precision goes down |
 | `EMBED_MODEL` | `text-embedding-3-small` vs `-large` |
 
-Not: `RETRIEVAL_MODE` veya `EMBED_MODEL` değişirse koleksiyonu yeniden kur: `python src/ingest.py --recreate`.
+Note: if you change `RETRIEVAL_MODE` or `EMBED_MODEL`, rebuild the collection: `python src/ingest.py --recreate`.
 
-## Yapı
+## Structure
 
 ```
 src/
-  config.py       .env -> tek ayar objesi
-  vectorstore.py  embedding / LLM / Qdrant fabrikalari
-  ingest.py       PDF -> temizlik -> chunk -> deterministik id -> Qdrant
-  rag_chain.py    retrieve + grounded prompt + atifli cevap
-  app.py          Gradio arayuzu
+  config.py       .env -> single settings object
+  vectorstore.py  embedding / LLM / Qdrant factories
+  ingest.py       PDF -> cleanup -> chunk -> deterministic id -> Qdrant
+  rag_chain.py    retrieve + grounded prompt + cited answer
+  app.py          Gradio UI
   evaluation/
     metrics.py       Hit/Recall/Precision/MRR/nDCG
-    run_eval.py      test setini calistir, CSV uret
-    make_testset.py  chunk'lardan otomatik soru uretimi
+    run_eval.py      run the test set, produce CSVs
+    make_testset.py  auto-generate questions from chunks
 ```
 
-## Notlar
+## Notes
 
-- Prompt, bağlamda cevap yoksa **"Bu bilgi yüklenen dokümanlarda bulunmuyor."** demeye zorlanıyor. Test setine mutlaka `difficulty: negative` vakaları koy — abstain davranışını ölçen tek şey o.
-- Taranmış (görsel) PDF'lerde `PyPDFLoader` boş döner. `pdffonts dosya.pdf` ile kontrol et; font yoksa OCR gerekir.
-- `clean_text()` satır sonu tirelemelerini birleştiriyor — Türkçe PDF'lerde chunk kalitesini gözle görülür artırıyor.
+- The prompt is forced to say **"This information is not present in the uploaded documents."** whenever the answer isn't in context. Make sure to include `difficulty: negative` cases in your test set — that's the only thing that measures abstain behavior.
+- `PyPDFLoader` returns empty text for scanned (image) PDFs. Check with `pdffonts file.pdf`; if there are no fonts, you need OCR.
+- `clean_text()` merges line-break hyphenation — noticeably improves chunk quality on PDFs with justified/wrapped text.
